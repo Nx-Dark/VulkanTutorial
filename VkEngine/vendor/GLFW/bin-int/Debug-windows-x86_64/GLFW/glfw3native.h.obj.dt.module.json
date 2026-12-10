@@ -1,0 +1,14 @@
+{
+    "version": 1,
+    "revision": 0,
+    "rules": [
+        {
+            "primary-output": "D:\\DarkEngine\\Dark\\Dark\\vendor\\GLFW\\bin-int\\Debug-windows-x86_64\\GLFW\\glfw3native.obj",
+            "outputs": [
+                "D:\\DarkEngine\\Dark\\Dark\\vendor\\GLFW\\bin-int\\Debug-windows-x86_64\\GLFW\\glfw3native.h.obj.dt.module.json",
+                "D:\\DarkEngine\\Dark\\Dark\\vendor\\GLFW\\bin-int\\Debug-windows-x86_64\\GLFW\\glfw3native.h.obj.dt.d.json"
+            ],
+            "requires": []
+        }
+    ]
+}

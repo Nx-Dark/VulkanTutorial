@@ -1,0 +1,19 @@
+#pragma once
+
+#include <iostream>
+#include <cstdint>
+#include <cstddef>
+#include <algorithm>
+#include <functional>
+#include <vector>
+#include <unordered_map>
+#include <map>
+#include <fstream>
+#include <sstream>
+#include <print>
+#include <stdexcept>
+#include <cstdlib>
+#include <cstring>
+
+//core
+#include "Core/Core.h"
