@@ -1,6 +1,8 @@
 #include "vpch.h"
 #include "Application.h"
 
+#include "GLFW/glfw3native.h"
+
 namespace Vk
 {
 
@@ -84,6 +86,7 @@ namespace Vk
 		create_vk_instance();
 		setup_vk_debug_messenger();
 		select_vk_physical_device();
+		create_vk_logical_device();
 	}
 
 	void VkApp::create_vk_instance()
@@ -141,10 +144,12 @@ namespace Vk
 		}
 
 		//creating vk instance
-		VkResult vkResult{ vkCreateInstance(&createInfo, nullptr, &m_VkInstance) };
-		if (vkResult != VK_SUCCESS) {
+		if (vkCreateInstance(&createInfo, nullptr, &m_VkInstance) != VK_SUCCESS) {
 			throw std::runtime_error("Failed to Create Vk Instance!");
 		}
+
+		//window system intergration
+
 	}
 
 	void VkApp::setup_vk_debug_messenger()
@@ -194,11 +199,50 @@ namespace Vk
 
 	}
 
+	void VkApp::create_vk_logical_device()
+	{
+		QueueFamilyIndices indices{ find_vk_queue_families(m_VkPhysicalDevice) };
+
+		//specifying the queue family and no of queues for the logical device;
+		VkDeviceQueueCreateInfo queueCreateInfo{};
+		queueCreateInfo.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
+		queueCreateInfo.queueFamilyIndex = indices.m_GraphicsFamily.value();
+		queueCreateInfo.queueCount = 1;
+
+		float queuePriority{ 1.0f };
+		queueCreateInfo.pQueuePriorities = &queuePriority;
+
+		//device features
+		VkPhysicalDeviceFeatures deviceFeatures{};
+
+		//logical device creation
+		VkDeviceCreateInfo deviceCreateInfo{};
+		deviceCreateInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+		deviceCreateInfo.pQueueCreateInfos = &queueCreateInfo; //we can create multiple queue family
+		deviceCreateInfo.queueCreateInfoCount = 1;
+
+		deviceCreateInfo.pEnabledFeatures = &deviceFeatures;
+
+		//maybe later when dealing with swapchains
+		deviceCreateInfo.enabledExtensionCount = 0;
+
+		if (vkCreateDevice(m_VkPhysicalDevice, &deviceCreateInfo, nullptr, &m_VkDevice) != VK_SUCCESS) {
+			throw std::runtime_error("Failed to create vk logical device!");
+		}
+
+		//retreiving the handle for the graphics command queue from the logical device;
+		vkGetDeviceQueue(m_VkDevice, indices.m_GraphicsFamily.value(), 0, &m_GraphicsQueue);
+	}
+
 	void VkApp::cleanup_vulkan()
 	{
+		//destroying the debug messenger if enabled;
 		if (vkEnableValidationLayers) {
 			DestroyDebugUtilsMessengrEXT(m_VkInstance, m_VkDebugMessenger, nullptr);
 		}
+
+		//destroying the logical device object
+		vkDestroyDevice(m_VkDevice, nullptr);
 
 		//destroying the instance;
 		vkDestroyInstance(m_VkInstance, nullptr);

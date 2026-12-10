@@ -67,7 +67,9 @@ project "VkEngine"
 
         defines {
             "GLM_ENABLE_EXPERTIMENTAL",
-            "GLFW_INCLUDE_VULKAN"
+            "VK_USE_PLATFORM_WIN32_KHR",
+            "GLFW_INCLUDE_VULKAN",
+            "GLFW_EXPOSE_NATIVE_WIN32"
         }
 
         links {

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "GLFw/glfw3.h"
+#include "GLFW/glfw3.h"
 
 namespace Vk
 {
@@ -24,8 +24,11 @@ namespace Vk
 
 		//vulkan stuff
 		VkInstance m_VkInstance{ VK_NULL_HANDLE };
+		VkSurfaceKHR m_VkWinSurface{ VK_NULL_HANDLE };
 		VkDebugUtilsMessengerEXT m_VkDebugMessenger{ VK_NULL_HANDLE };
 		VkPhysicalDevice m_VkPhysicalDevice{ VK_NULL_HANDLE };
+		VkDevice m_VkDevice{ VK_NULL_HANDLE };
+		VkQueue m_GraphicsQueue{ VK_NULL_HANDLE }; //the handle for graphics command queue to submit graphics rendering commands;
 
 		//app stuff
 		bool m_Run{ true };
@@ -45,6 +48,7 @@ namespace Vk
 		bool check_vk_validation_layer_support();
 		void setup_vk_debug_messenger();
 		void select_vk_physical_device();
+		void create_vk_logical_device();
 		
 		//helpers
 		std::vector<const char*> get_required_extensions();
