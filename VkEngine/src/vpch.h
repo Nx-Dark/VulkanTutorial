@@ -14,6 +14,7 @@
 #include <stdexcept>
 #include <cstdlib>
 #include <cstring>
+#include <optional>
 
 //core
 #include "Core/Core.h"

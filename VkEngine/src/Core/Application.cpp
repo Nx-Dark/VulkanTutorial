@@ -309,7 +309,39 @@ namespace Vk
 		if (!deviceFeatures.geometryShader)
 			return 0;
 
+		QueueFamilyIndices indices{ find_vk_queue_families(device) };
+		if (!indices.isComplete()) 
+			return 0;
+
 		return score;
+	}
+
+	VkApp::QueueFamilyIndices VkApp::find_vk_queue_families(VkPhysicalDevice device)
+	{
+		QueueFamilyIndices indices;
+
+		uint32_t queueFamilyCount{};
+		vkGetPhysicalDeviceQueueFamilyProperties(device, &queueFamilyCount, nullptr);
+
+		std::vector<VkQueueFamilyProperties> queueFamilies(queueFamilyCount);
+		vkGetPhysicalDeviceQueueFamilyProperties(device, &queueFamilyCount, queueFamilies.data());
+
+		//checking for a queuefamily which supports graphics commands
+		int i{};
+		for (const auto& queueFamily : queueFamilies)
+		{
+			if (queueFamily.queueFlags & VK_QUEUE_GRAPHICS_BIT)
+			{
+				indices.m_GraphicsFamily = i;
+			}
+
+			if (indices.isComplete())
+				break;
+
+			i++;
+		}
+
+		return indices;
 	}
 
 }

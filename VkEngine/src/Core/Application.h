@@ -8,6 +8,15 @@ namespace Vk
 	class VkApp
 	{
 
+		struct QueueFamilyIndices {
+			std::optional<uint32_t> m_GraphicsFamily{}; //index of the queue family which supports graphics commands;
+			 
+			bool isComplete() const
+			{
+				return m_GraphicsFamily.has_value();
+			}
+		};
+
 	private:
 		
 		//glfw stuff
@@ -41,6 +50,7 @@ namespace Vk
 		std::vector<const char*> get_required_extensions();
 		void populate_debug_messenger_createInfo(VkDebugUtilsMessengerCreateInfoEXT& createInfo);
 		int is_vk_physical_device_suitable(VkPhysicalDevice device);
+		QueueFamilyIndices find_vk_queue_families(VkPhysicalDevice device); //to find the graphics queue families of a specific physical device(gpu);
 	};
 
 }
