@@ -15,6 +15,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <optional>
+#include <set>
+#include <algorithm>
 
 //core
 #include "Core/Core.h"
