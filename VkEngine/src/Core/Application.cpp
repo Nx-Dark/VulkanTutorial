@@ -60,6 +60,27 @@ namespace Vk
 		}
 	}
 
+	//reading file
+	static std::vector<char> readFile(const std::filesystem::path& filePath)
+	{
+		std::ifstream fileStream(filePath, std::ios::ate | std::ios::binary);
+
+		if (!fileStream.is_open()) {
+			throw std::runtime_error("Failed to open file!");
+		}
+
+		//reading the shader code;
+		size_t fileSize{ static_cast<size_t>(fileStream.tellg()) };
+		std::vector<char> buffer(fileSize);
+
+		fileStream.seekg(0);
+		fileStream.read(buffer.data(), fileSize);
+
+		fileStream.close();
+
+		return buffer;
+	}
+
 	void VkApp::run()
 	{
 		init_glfw();
@@ -96,6 +117,8 @@ namespace Vk
 		select_vk_physical_device();
 		create_vk_logical_device();
 		create_vk_swapchain();
+		create_vk_imageviews();
+		create_vk_graphics_pipeline();
 	}
 
 	void VkApp::create_vk_instance()
@@ -323,11 +346,80 @@ namespace Vk
 		m_VkSwapchainExtent = swapExtent;
 	}
 
+	void VkApp::create_vk_imageviews()
+	{
+		m_VkSwapchainImageViews.resize(m_VkSwapchainImages.size());
+
+		for (int i{}; i < m_VkSwapchainImages.size(); i++)
+		{
+			VkImageViewCreateInfo createInfo{};
+			createInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+			createInfo.image = m_VkSwapchainImages[i];
+			createInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
+			createInfo.format = m_VkSwapchainImageFormat;
+
+			createInfo.components.r = VK_COMPONENT_SWIZZLE_IDENTITY;
+			createInfo.components.g = VK_COMPONENT_SWIZZLE_IDENTITY;
+			createInfo.components.b = VK_COMPONENT_SWIZZLE_IDENTITY;
+			createInfo.components.a = VK_COMPONENT_SWIZZLE_IDENTITY;
+
+			createInfo.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+			createInfo.subresourceRange.baseMipLevel = 0;
+			createInfo.subresourceRange.levelCount = 1;
+			createInfo.subresourceRange.baseArrayLayer = 0;
+			createInfo.subresourceRange.layerCount = 1;
+
+			if (vkCreateImageView(m_VkDevice, &createInfo, nullptr, &m_VkSwapchainImageViews[i]) != VK_SUCCESS) {
+				throw std::runtime_error("Failed to create image views!");
+			}
+		}
+	}
+
+	void VkApp::create_vk_graphics_pipeline()
+	{
+		auto vertexShaderCode{ readFile("assets/shaders/vertex.spv") };
+		auto fragmentShaderCode{ readFile("assets/shaders/fragment.spv") };
+		
+		//std::println("VertexShaderCodeSize: {}", vertexShaderCode.size());
+		//std::println("FragmentShaderCodeSize: {}", fragmentShaderCode.size());
+		
+		//shader module creation
+		VkShaderModule vertexShaderModule{ create_vk_shader_module(vertexShaderCode) };
+		VkShaderModule fragmentShaderModule{ create_vk_shader_module(fragmentShaderCode) };
+
+		//shader stage creation
+		//vertex shader
+		VkPipelineShaderStageCreateInfo vertShaderStageInfo{};
+		vertShaderStageInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+		vertShaderStageInfo.stage = VK_SHADER_STAGE_VERTEX_BIT;
+		vertShaderStageInfo.module = vertexShaderModule;
+		vertShaderStageInfo.pName = "main";
+
+		//fragment shader
+		VkPipelineShaderStageCreateInfo fragShaderStageInfo{};
+		fragShaderStageInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+		fragShaderStageInfo.stage = VK_SHADER_STAGE_FRAGMENT_BIT;
+		fragShaderStageInfo.module = fragmentShaderModule;
+		fragShaderStageInfo.pName = "main";
+
+		VkPipelineShaderStageCreateInfo shaderStages[]{ vertShaderStageInfo, fragShaderStageInfo };
+
+		//clean up
+		vkDestroyShaderModule(m_VkDevice, vertexShaderModule, nullptr);
+		vkDestroyShaderModule(m_VkDevice, fragmentShaderModule, nullptr);
+	}
+
 	void VkApp::cleanup_vulkan()
 	{
 		//destroying the debug messenger if enabled;
 		if (vkEnableValidationLayers) {
 			DestroyDebugUtilsMessengrEXT(m_VkInstance, m_VkDebugMessenger, nullptr);
+		}
+
+		//destroying the image view vulkan objects
+		for (auto& imageview : m_VkSwapchainImageViews)
+		{
+			vkDestroyImageView(m_VkDevice, imageview, nullptr);
 		}
 
 		//destroying the swapchain
@@ -585,6 +677,20 @@ namespace Vk
 
 			return actualExtent;
 		}
+	}
+
+	VkShaderModule VkApp::create_vk_shader_module(const std::vector<char>& shaderCode)
+	{
+		VkShaderModuleCreateInfo createInfo{};
+		createInfo.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
+		createInfo.codeSize = shaderCode.size();
+		createInfo.pCode = reinterpret_cast<const uint32_t*>(shaderCode.data());
+
+		VkShaderModule shaderModule{};
+		if (vkCreateShaderModule(m_VkDevice, &createInfo, nullptr, &shaderModule) != VK_SUCCESS)
+			throw std::runtime_error("Failed to create vk shader module!");
+
+		return shaderModule;
 	}
 
 }

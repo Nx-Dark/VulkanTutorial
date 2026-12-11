@@ -42,6 +42,7 @@ namespace Vk
 		VkQueue m_PresentQueue{ VK_NULL_HANDLE };
 		VkSwapchainKHR m_VkSwapchain{ VK_NULL_HANDLE };
 		std::vector<VkImage> m_VkSwapchainImages{};
+		std::vector<VkImageView> m_VkSwapchainImageViews{};
 		VkFormat m_VkSwapchainImageFormat{};
 		VkExtent2D m_VkSwapchainExtent{};
 
@@ -66,6 +67,8 @@ namespace Vk
 		void select_vk_physical_device();
 		void create_vk_logical_device();
 		void create_vk_swapchain();
+		void create_vk_imageviews();
+		void create_vk_graphics_pipeline();
 		
 		//helpers
 		std::vector<const char*> get_required_extensions();
@@ -77,6 +80,7 @@ namespace Vk
 		VkSurfaceFormatKHR choose_vk_swapchain_surface_format(const std::vector<VkSurfaceFormatKHR>& availableFormats);
 		VkPresentModeKHR choose_vk_swapchain_surface_presentmode(const std::vector<VkPresentModeKHR>& availablePresentmodes);
 		VkExtent2D choose_vk_swapchain_extent(const VkSurfaceCapabilitiesKHR& surfaceCapabilities);
+		VkShaderModule create_vk_shader_module(const std::vector<char>& shaderCode); //shader code in byte format, not glsl, its SPIR-V
 	};
 
 }
