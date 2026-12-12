@@ -45,6 +45,9 @@ namespace Vk
 		std::vector<VkImageView> m_VkSwapchainImageViews{};
 		VkFormat m_VkSwapchainImageFormat{};
 		VkExtent2D m_VkSwapchainExtent{};
+		VkRenderPass m_VkRenderPass{};
+		VkPipelineLayout m_VkPipelineLayout{};
+		VkPipeline m_VkGraphicsPipeline{};
 
 		//app stuff
 		bool m_Run{ true };
@@ -68,6 +71,7 @@ namespace Vk
 		void create_vk_logical_device();
 		void create_vk_swapchain();
 		void create_vk_imageviews();
+		void create_vk_renderpass();
 		void create_vk_graphics_pipeline();
 		
 		//helpers

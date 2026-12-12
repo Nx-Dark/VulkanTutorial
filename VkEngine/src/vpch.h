@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <fstream>
 #include <filesystem>
+#include <array>
 
 //core
 #include "Core/Core.h"

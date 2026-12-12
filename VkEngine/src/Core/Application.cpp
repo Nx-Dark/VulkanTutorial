@@ -10,12 +10,12 @@ namespace Vk
 	constexpr int WINDOW_HEIGHT{ 540 };
 
 	//currently needed validation layers(for debugging and stuff);
-	const std::vector<const char*> vkValidationLayers { 
+	const std::vector<const char*> vkValidationLayers{
 		"VK_LAYER_KHRONOS_validation"
 	};
 
 	//currently needed device extensions(extensions for the specific graphics cards(device));
-	const std::vector<const char*> vkDeviceExtensions { 
+	const std::vector<const char*> vkDeviceExtensions{
 		VK_KHR_SWAPCHAIN_EXTENSION_NAME
 	};
 
@@ -118,6 +118,7 @@ namespace Vk
 		create_vk_logical_device();
 		create_vk_swapchain();
 		create_vk_imageviews();
+		create_vk_renderpass();
 		create_vk_graphics_pipeline();
 	}
 
@@ -200,7 +201,7 @@ namespace Vk
 			throw std::runtime_error("Failed to create window surface!");
 		}
 	}
-	
+
 	void VkApp::select_vk_physical_device()
 	{
 		uint32_t deviceCount{};
@@ -213,7 +214,7 @@ namespace Vk
 
 		std::vector<VkPhysicalDevice> physicalDevices(deviceCount);
 		vkEnumeratePhysicalDevices(m_VkInstance, &deviceCount, physicalDevices.data());
-		
+
 		std::multimap<int, VkPhysicalDevice> deviceCandidates{};
 
 		//looping through the available physical devices and selecting one based on the requirements that we require
@@ -307,7 +308,7 @@ namespace Vk
 		//queue family indices
 		QueueFamilyIndices indices{ find_vk_queue_families(m_VkPhysicalDevice) };
 		uint32_t queueFamilyIndices[2]{ indices.m_GraphicsFamily.value(), indices.m_PresentFamily.value() };
-		
+
 		if (indices.m_GraphicsFamily != indices.m_PresentFamily)
 		{
 			createInfo.imageSharingMode = VK_SHARING_MODE_CONCURRENT;
@@ -375,14 +376,51 @@ namespace Vk
 		}
 	}
 
+	void VkApp::create_vk_renderpass()
+	{
+		//color attachment for the framebuffer;
+		VkAttachmentDescription colorAttachment{};
+		colorAttachment.format = m_VkSwapchainImageFormat;
+		colorAttachment.samples = VK_SAMPLE_COUNT_1_BIT;
+		colorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+		colorAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+		//dont care cuz rn we dont have stencil buffers or shi like that
+		colorAttachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+		colorAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+		colorAttachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+		colorAttachment.finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+
+		//color attachment refs;
+		VkAttachmentReference colorAttachmentRef{};
+		colorAttachmentRef.attachment = 0;
+		colorAttachmentRef.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+
+		//subpass
+		VkSubpassDescription subpass{};
+		subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
+		subpass.colorAttachmentCount = 1;
+		subpass.pColorAttachments = &colorAttachmentRef;
+
+		//renderpass object
+		VkRenderPassCreateInfo renderPassInfo{};
+		renderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
+		renderPassInfo.attachmentCount = 1;
+		renderPassInfo.pAttachments = &colorAttachment;
+		renderPassInfo.subpassCount = 1;
+		renderPassInfo.pSubpasses = &subpass;
+
+		if (vkCreateRenderPass(m_VkDevice, &renderPassInfo, nullptr, &m_VkRenderPass) != VK_SUCCESS)
+			throw std::runtime_error("Failed to create vk renderpass!");
+	}
+
 	void VkApp::create_vk_graphics_pipeline()
 	{
 		auto vertexShaderCode{ readFile("assets/shaders/vertex.spv") };
 		auto fragmentShaderCode{ readFile("assets/shaders/fragment.spv") };
-		
+
 		//std::println("VertexShaderCodeSize: {}", vertexShaderCode.size());
 		//std::println("FragmentShaderCodeSize: {}", fragmentShaderCode.size());
-		
+
 		//shader module creation
 		VkShaderModule vertexShaderModule{ create_vk_shader_module(vertexShaderCode) };
 		VkShaderModule fragmentShaderModule{ create_vk_shader_module(fragmentShaderCode) };
@@ -404,6 +442,131 @@ namespace Vk
 
 		VkPipelineShaderStageCreateInfo shaderStages[]{ vertShaderStageInfo, fragShaderStageInfo };
 
+		//vertex input
+		VkPipelineVertexInputStateCreateInfo vertexInputInfo{};
+		vertexInputInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
+		vertexInputInfo.vertexBindingDescriptionCount = 0;
+		vertexInputInfo.pVertexBindingDescriptions = nullptr;
+		vertexInputInfo.vertexAttributeDescriptionCount = 0;
+		vertexInputInfo.pVertexAttributeDescriptions = nullptr;
+
+		//input assembly
+		VkPipelineInputAssemblyStateCreateInfo inputAssemblyInfo{};
+		inputAssemblyInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
+		inputAssemblyInfo.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+		inputAssemblyInfo.primitiveRestartEnable = VK_FALSE;
+
+		//viewports and scissors
+		VkViewport viewport{};
+		viewport.x = 0.0f, viewport.y = 0.0f;
+		viewport.width = static_cast<float>(m_VkSwapchainExtent.width);
+		viewport.height = static_cast<float>(m_VkSwapchainExtent.height);
+		viewport.minDepth = 0.0f, viewport.maxDepth = 1.0f;
+
+		VkRect2D scissor{};
+		scissor.offset = { 0, 0 };
+		scissor.extent = m_VkSwapchainExtent;
+
+		//dynamic state
+		std::array<VkDynamicState, 2> dynamicStates {
+			VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR
+		};
+		VkPipelineDynamicStateCreateInfo dynamicStateInfo{};
+		dynamicStateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
+		dynamicStateInfo.dynamicStateCount = static_cast<uint32_t>(dynamicStates.size());
+		dynamicStateInfo.pDynamicStates = dynamicStates.data();
+
+		//viewport state;
+		VkPipelineViewportStateCreateInfo viewportStateInfo{};
+		viewportStateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
+		viewportStateInfo.viewportCount = 1;
+		viewportStateInfo.pViewports = &viewport;
+		viewportStateInfo.scissorCount = 1;
+		viewportStateInfo.pScissors = &scissor;
+
+		//rasterizer state
+		VkPipelineRasterizationStateCreateInfo rasterizer{};
+		rasterizer.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
+		rasterizer.depthClampEnable = VK_FALSE;
+		rasterizer.rasterizerDiscardEnable = VK_FALSE;
+		rasterizer.lineWidth = 1.0f;
+		rasterizer.polygonMode = VK_POLYGON_MODE_FILL;
+		rasterizer.cullMode = VK_CULL_MODE_BACK_BIT;
+		rasterizer.frontFace = VK_FRONT_FACE_CLOCKWISE;
+		rasterizer.depthBiasEnable = VK_FALSE;
+		rasterizer.depthBiasConstantFactor = 0.0f;
+		rasterizer.depthBiasClamp = 0.0f;
+		rasterizer.depthBiasSlopeFactor = 0.0f;
+
+		//multisampling, rn its disabled, will be dealt with later when multisampling is required;
+		VkPipelineMultisampleStateCreateInfo multisampleStateInfo{};
+		multisampleStateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
+		multisampleStateInfo.sampleShadingEnable = VK_FALSE;
+		multisampleStateInfo.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+		multisampleStateInfo.minSampleShading = 1.0f;
+		multisampleStateInfo.pSampleMask = nullptr;
+		multisampleStateInfo.alphaToCoverageEnable = VK_FALSE;
+		multisampleStateInfo.alphaToOneEnable = VK_FALSE;
+
+		//TODO: depth and stencil testing at a later time;
+
+		//color blending(disabled for now);
+		//only 1 for now cuz we only have one framebuffer;
+		VkPipelineColorBlendAttachmentState colorBlendAttachment{}; //per-framebuffer struct;
+		colorBlendAttachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+		colorBlendAttachment.blendEnable = VK_FALSE;
+		colorBlendAttachment.srcColorBlendFactor = VK_BLEND_FACTOR_ONE;
+		colorBlendAttachment.dstColorBlendFactor = VK_BLEND_FACTOR_ZERO;
+		colorBlendAttachment.colorBlendOp = VK_BLEND_OP_ADD;
+		colorBlendAttachment.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+		colorBlendAttachment.dstAlphaBlendFactor = VK_BLEND_FACTOR_ZERO;
+		colorBlendAttachment.alphaBlendOp = VK_BLEND_OP_ADD;
+		//color blend info to attach all the per framebuffer blending attachments, it is also used to 
+		//define the global color blending state;
+		VkPipelineColorBlendStateCreateInfo colorBlendingInfo{};
+		colorBlendingInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
+		colorBlendingInfo.logicOpEnable = VK_FALSE;
+		colorBlendingInfo.logicOp = VK_LOGIC_OP_COPY;
+		colorBlendingInfo.attachmentCount = 1;
+		colorBlendingInfo.pAttachments = &colorBlendAttachment; // per-framebuffer attachments;
+		colorBlendingInfo.blendConstants[0] = 0.0f;
+		colorBlendingInfo.blendConstants[1] = 0.0f;
+		colorBlendingInfo.blendConstants[2] = 0.0f;
+		colorBlendingInfo.blendConstants[3] = 0.0f;
+
+		//pipeline layout(empty for now, used to setup uniform variables and stuff in shaders);
+		VkPipelineLayoutCreateInfo pipelineLayoutInfo{};
+		pipelineLayoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+		pipelineLayoutInfo.setLayoutCount = 0;
+		pipelineLayoutInfo.pSetLayouts = nullptr;
+		pipelineLayoutInfo.pushConstantRangeCount = 0;
+		pipelineLayoutInfo.pPushConstantRanges = nullptr;
+
+		if (vkCreatePipelineLayout(m_VkDevice, &pipelineLayoutInfo, nullptr, &m_VkPipelineLayout) != VK_SUCCESS)
+			throw std::runtime_error("Failed to create vk pipeline layout!");
+
+		//graphics pipeline creation
+		VkGraphicsPipelineCreateInfo graphicsPipelineInfo{};
+		graphicsPipelineInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
+		graphicsPipelineInfo.stageCount = 2;
+		graphicsPipelineInfo.pStages = shaderStages;
+		graphicsPipelineInfo.pVertexInputState = &vertexInputInfo;
+		graphicsPipelineInfo.pInputAssemblyState = &inputAssemblyInfo;
+		graphicsPipelineInfo.pViewportState = &viewportStateInfo;
+		graphicsPipelineInfo.pRasterizationState = &rasterizer;
+		graphicsPipelineInfo.pMultisampleState = &multisampleStateInfo;
+		graphicsPipelineInfo.pDepthStencilState = nullptr;
+		graphicsPipelineInfo.pColorBlendState = &colorBlendingInfo;
+		graphicsPipelineInfo.pDynamicState = &dynamicStateInfo;
+		graphicsPipelineInfo.layout = m_VkPipelineLayout;
+		graphicsPipelineInfo.renderPass = m_VkRenderPass;
+		graphicsPipelineInfo.subpass = 0; //index of the subpas;
+		graphicsPipelineInfo.basePipelineHandle = VK_NULL_HANDLE;
+		graphicsPipelineInfo.basePipelineIndex = -1;
+
+		if (vkCreateGraphicsPipelines(m_VkDevice, VK_NULL_HANDLE, 1, &graphicsPipelineInfo, nullptr, &m_VkGraphicsPipeline) != VK_SUCCESS)
+			throw std::runtime_error("Failed to create vk graphics pipeline!");
+
 		//clean up
 		vkDestroyShaderModule(m_VkDevice, vertexShaderModule, nullptr);
 		vkDestroyShaderModule(m_VkDevice, fragmentShaderModule, nullptr);
@@ -421,6 +584,15 @@ namespace Vk
 		{
 			vkDestroyImageView(m_VkDevice, imageview, nullptr);
 		}
+
+		//destroying the graphics pipeline
+		vkDestroyPipeline(m_VkDevice, m_VkGraphicsPipeline, nullptr);
+
+		//destroying the pipeline layout
+		vkDestroyPipelineLayout(m_VkDevice, m_VkPipelineLayout, nullptr);
+
+		//destroying the renderpass
+		vkDestroyRenderPass(m_VkDevice, m_VkRenderPass, nullptr);
 
 		//destroying the swapchain
 		vkDestroySwapchainKHR(m_VkDevice, m_VkSwapchain, nullptr);
@@ -488,7 +660,7 @@ namespace Vk
 
 			for (const auto& layerProperties : availableValidationLayer)
 			{
-				if (strcmp(layerName, layerProperties.layerName))
+				if (std::strcmp(layerName, layerProperties.layerName))
 				{
 					layerFound = true;
 					break;
@@ -529,7 +701,7 @@ namespace Vk
 		std::println("\tAPI Version: {}", deviceProperties.apiVersion);
 		std::println("\tDriver Version: {}", deviceProperties.driverVersion);
 		std::println();
-		
+
 		//discrete gpus are superior 
 		if (deviceProperties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU)
 			score += 1000;
@@ -553,7 +725,7 @@ namespace Vk
 		}
 
 		QueueFamilyIndices indices{ find_vk_queue_families(device) };
-		if (!indices.isComplete() || !extensionsSupported || !swapchainAdequate) 
+		if (!indices.isComplete() || !extensionsSupported || !swapchainAdequate)
 			return 0;
 
 		return score;
@@ -607,7 +779,7 @@ namespace Vk
 
 		return indices;
 	}
-	
+
 	VkApp::SwapChainSupportDetails VkApp::query_vk_swapchain_support(VkPhysicalDevice device)
 	{
 		SwapChainSupportDetails scDetails{};
